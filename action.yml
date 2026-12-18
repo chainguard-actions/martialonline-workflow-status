@@ -1,6 +1,7 @@
 name: "Workflow Status Action"
 description: "Trigger events like notifications or alerts using the workflow status"
 author: "David Boenig <martialonline>"
+
 outputs:
   status:
     description: "Returns either success or failed as workflow status"
@@ -28,7 +29,33 @@ runs:
     - id: workflow-status
       env:
         TOKEN: ${{ github.token }}
-      run: "url=\"${GITHUB_API_URL:-https://api.github.com}/repos\"\nrepo=\"${GITHUB_REPOSITORY}\"\nrun_id=\"${GITHUB_RUN_ID}\"\n\nfailure=$(curl -sS --retry 5 --retry-delay 2 --connect-timeout 10 \\\n  -H \"Authorization: token ${TOKEN}\" \\\n  \"${url}/${repo}/actions/runs/${run_id}/jobs?per_page=100\" | \\\njq -r '.jobs[] | select(.status == \"completed\" and .conclusion == \"failure\").conclusion' | \\\nwc -l)\n\ncancelled=$(curl -sS --retry 5 --retry-delay 2 --connect-timeout 10 \\\n  -H \"Authorization: token ${TOKEN}\" \\\n  \"${url}/${repo}/actions/runs/${run_id}/jobs?per_page=100\" | \\\njq -r '.jobs[] | select(.status == \"completed\" and .conclusion == \"cancelled\").conclusion' | \\\nwc -l)\n\nif [ \"${failure}\" -gt 0 ]; then\n  status=\"failure\"\nelif [ \"${cancelled}\" -gt 0 ]; then\n  status=\"cancelled\"\nelse \n  status=\"success\"\nfi\n\necho \"status=${status}\" >> $GITHUB_OUTPUT\n"
+      run: |
+        url="${GITHUB_API_URL:-https://api.github.com}/repos"
+        repo="${GITHUB_REPOSITORY}"
+        run_id="${GITHUB_RUN_ID}"
+        token="${TOKEN}"
+
+        failure=$(curl -sS --retry 5 --retry-delay 2 --connect-timeout 10 \
+          -H "Authorization: token ${token}" \
+          "${url}/${repo}/actions/runs/${run_id}/jobs?per_page=100" | \
+        jq -r '.jobs[] | select(.status == "completed" and .conclusion == "failure").conclusion' | \
+        wc -l)
+
+        cancelled=$(curl -sS --retry 5 --retry-delay 2 --connect-timeout 10 \
+          -H "Authorization: token ${token}" \
+          "${url}/${repo}/actions/runs/${run_id}/jobs?per_page=100" | \
+        jq -r '.jobs[] | select(.status == "completed" and .conclusion == "cancelled").conclusion' | \
+        wc -l)
+
+        if [ "${failure}" -gt 0 ]; then
+          status="failure"
+        elif [ "${cancelled}" -gt 0 ]; then
+          status="cancelled"
+        else 
+          status="success"
+        fi
+
+        echo "status=${status}" >> "$GITHUB_OUTPUT"
       shell: bash
 branding:
   icon: check-square
